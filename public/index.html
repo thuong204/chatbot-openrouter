@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sofin AI Marketing Chatbot</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; }
+      .container { max-width: 840px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; }
+      .header { padding: 16px; border-bottom: 1px solid #334155; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .header-text { display: flex; flex-direction: column; }
+      .title { margin: 0; font-size: 20px; }
+      .subtitle { margin: 6px 0 0; color: #94a3b8; font-size: 14px; }
+      #reset { padding: 8px 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #e2e8f0; cursor: pointer; }
+      #reset:hover { background: #1e293b; }
+      #messages { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .msg { max-width: 80%; padding: 10px 12px; border-radius: 12px; line-height: 1.5; white-space: pre-wrap; }
+      .user { align-self: flex-end; background: #2563eb; color: white; }
+      .bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; }
+      .composer { display: flex; gap: 8px; border-top: 1px solid #334155; padding: 12px; }
+      #input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0b1220; color: #e2e8f0; }
+      #send { padding: 10px 16px; border: 0; border-radius: 8px; background: #10b981; color: #052e16; font-weight: 700; cursor: pointer; }
+      #send:disabled { opacity: 0.6; cursor: not-allowed; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div class="header-text">
+          <h1 class="title">Sofin AI Marketing Chatbot</h1>
+          <p class="subtitle">Chat trực tiếp với agent Node.js qua 9Router</p>
+        </div>
+        <button id="reset" type="button">New chat</button>
+      </div>
+      <div id="messages"></div>
+      <form class="composer" id="form">
+        <input id="input" placeholder="Nhập câu hỏi..." autocomplete="off" />
+        <button id="send" type="submit">Gửi</button>
+      </form>
+    </div>
+
+    <script>
+      const messagesEl = document.getElementById("messages");
+      const formEl = document.getElementById("form");
+      const inputEl = document.getElementById("input");
+      const sendEl = document.getElementById("send");
+      const resetEl = document.getElementById("reset");
+
+      const SESSION_KEY = "sofin_chat_session_id";
+      function getSessionId() {
+        let id = localStorage.getItem(SESSION_KEY);
+        if (!id) {
+          id = (crypto?.randomUUID?.() || `s_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+          localStorage.setItem(SESSION_KEY, id);
+        }
+        return id;
+      }
+
+      let sessionId = getSessionId();
+
+      function addMessage(text, type) {
+        const div = document.createElement("div");
+        div.className = `msg ${type}`;
+        div.textContent = text;
+        messagesEl.appendChild(div);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      addMessage("Xin chào! Mình sẵn sàng hỗ trợ.", "bot");
+
+      formEl.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const message = inputEl.value.trim();
+        if (!message) return;
+
+        addMessage(message, "user");
+        inputEl.value = "";
+        inputEl.focus();
+        sendEl.disabled = true;
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message, sessionId }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Request failed");
+          addMessage(data.reply, "bot");
+        } catch (err) {
+          addMessage(`Lỗi: ${err.message}`, "bot");
+        } finally {
+          sendEl.disabled = false;
+        }
+      });
+
+      resetEl.addEventListener("click", async () => {
+        try {
+          await fetch("/api/reset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId }),
+          });
+        } catch (_) {
+          // ignore network error; UI still resets
+        }
+        localStorage.removeItem(SESSION_KEY);
+        sessionId = getSessionId();
+        messagesEl.innerHTML = "";
+        addMessage("Đã bắt đầu cuộc trò chuyện mới.", "bot");
+      });
+    </script>
+  </body>
+</html>
